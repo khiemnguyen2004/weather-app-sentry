@@ -1,65 +1,171 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useState } from 'react';
+import * as Sentry from '@sentry/nextjs';
+
+interface WeatherResult {
+  city: string;
+  country: string;
+  coordinates: { lat: number; lon: number };
+  current: {
+    temperature: number;
+    windSpeed: number;
+    weatherCode: number;
+  };
+}
+
+// Minimal WMO weather code → label mapping.
+function weatherLabel(code: number): string {
+  if (code === 0) return 'Clear sky';
+  if (code >= 1 && code <= 3) return 'Partly cloudy';
+  if (code === 45 || code === 48) return 'Fog';
+  if (code >= 51 && code <= 67) return 'Rain';
+  if (code >= 71 && code <= 77) return 'Snow';
+  if (code >= 80 && code <= 82) return 'Rain showers';
+  if (code >= 95 && code <= 99) return 'Thunderstorm';
+  return '—';
+}
 
 export default function Home() {
+  const [city, setCity] = useState('');
+  const [result, setResult] = useState<WeatherResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Sentry.addBreadcrumb({
+      category: 'ui',
+      message: 'App opened',
+      level: 'info',
+    });
+  }, []);
+
+  async function handleSearch() {
+    const trimmed = city.trim();
+    if (!trimmed) return; // don't fire on empty input
+
+    Sentry.addBreadcrumb({
+      category: 'ui.action',
+      message: `Search submitted: "${city}"`,
+      level: 'info',
+    });
+
+    setLoading(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/weather`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ city: trimmed }),
+      });
+
+      if (!res.ok) {
+        const message =
+          res.status === 404
+            ? 'City not found'
+            : 'Something went wrong. Please try again.';
+        setError(message);
+        // Expected user error — record a breadcrumb but do NOT captureException.
+        Sentry.addBreadcrumb({
+          category: 'weather',
+          message: `Lookup failed: ${message}`,
+          level: 'warning',
+        });
+        return;
+      }
+
+      const data: WeatherResult = await res.json();
+      setResult(data);
+      Sentry.addBreadcrumb({
+        category: 'weather',
+        message: `Result received for "${city}"`,
+        level: 'info',
+        data: { temperature: data.current.temperature },
+      });
+    } catch (err) {
+      setError('Could not reach the server. Is the backend running?');
+      // Unexpected error (e.g. network failure) — capture it.
+      Sentry.captureException(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-6 dark:bg-zinc-950">
+      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+          Weather Lookup
+        </h1>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          Search current weather by city.
+        </p>
+
+        <div className="mt-6 flex gap-2">
+          <input
+            type="text"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSearch();
+            }}
+            placeholder="Enter a city..."
+            className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 dark:focus:border-zinc-100 dark:focus:ring-zinc-100"
+          />
+          <button
+            onClick={handleSearch}
+            disabled={loading}
+            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+          >
+            {loading ? 'Searching…' : 'Search'}
+          </button>
+        </div>
+
+        {loading && (
+          <p className="mt-6 text-sm text-zinc-500 dark:text-zinc-400">
+            Loading weather…
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        )}
+
+        {error && !loading && (
+          <p className="mt-6 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">
+            {error}
+          </p>
+        )}
+
+        {result && !loading && (
+          <div className="mt-6 rounded-xl bg-zinc-50 p-5 ring-1 ring-zinc-200 dark:bg-zinc-800/50 dark:ring-zinc-700">
+            <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-50">
+              {result.city}
+              {result.country ? `, ${result.country}` : ''}
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+              {weatherLabel(result.current.weatherCode)}
+            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                  Temperature
+                </p>
+                <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+                  {result.current.temperature}°C
+                </p>
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                  Wind
+                </p>
+                <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+                  {result.current.windSpeed} km/h
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

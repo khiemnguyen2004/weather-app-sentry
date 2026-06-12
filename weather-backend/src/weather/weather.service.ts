@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import {
   ForecastCurrent,
   GeocodeResult,
@@ -13,25 +14,52 @@ export class WeatherService {
   // Two ordered steps: resolve the city to coordinates, then fetch its forecast.
   // Kept as separate private methods so each can later get its own span.
   async getWeather(city: string): Promise<WeatherResponse> {
-    const location = await this.geocode(city);
-    const current = await this.getForecast(
-      location.latitude,
-      location.longitude,
-    );
+    // Parent span; child spans started inside nest automatically.
+    return Sentry.startSpan(
+      { name: 'weather.lookup', op: 'function', attributes: { city } },
+      async () => {
+        const geo = await Sentry.startSpan(
+          { name: 'geocode_city', op: 'http.client', attributes: { city } },
+          async (span) => {
+            const result = await this.geocode(city);
+            span.setAttribute('lat', result.latitude);
+            span.setAttribute('lon', result.longitude);
+            span.setAttribute('resolved_name', result.name);
+            return result;
+          },
+        );
 
-    return {
-      city: location.name,
-      country: location.country,
-      coordinates: {
-        lat: location.latitude,
-        lon: location.longitude,
+        const forecast = await Sentry.startSpan(
+          {
+            name: 'fetch_forecast',
+            op: 'http.client',
+            attributes: { lat: geo.latitude, lon: geo.longitude },
+          },
+          async (span) => {
+            const result = await this.getForecast(
+              geo.latitude,
+              geo.longitude,
+            );
+            span.setAttribute('temperature', result.temperature_2m);
+            return result;
+          },
+        );
+
+        return {
+          city: geo.name,
+          country: geo.country,
+          coordinates: {
+            lat: geo.latitude,
+            lon: geo.longitude,
+          },
+          current: {
+            temperature: forecast.temperature_2m,
+            windSpeed: forecast.wind_speed_10m,
+            weatherCode: forecast.weather_code,
+          },
+        };
       },
-      current: {
-        temperature: current.temperature_2m,
-        windSpeed: current.wind_speed_10m,
-        weatherCode: current.weather_code,
-      },
-    };
+    );
   }
 
   private async geocode(city: string): Promise<GeocodeResult> {
