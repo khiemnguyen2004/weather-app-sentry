@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import * as Sentry from '@sentry/nextjs';
+import WeatherBackground from './components/WeatherBackground';
 
 interface WeatherResult {
   city: string;
@@ -94,8 +95,9 @@ export default function Home() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-6 dark:bg-zinc-950">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+    <div className="flex min-h-screen flex-col items-center justify-center p-6">
+      <WeatherBackground weatherCode={result?.current?.weatherCode ?? null} />
+      <div className="w-full max-w-md rounded-2xl border border-white/20 bg-white/10 p-8 shadow-xl ring-1 ring-white/10 backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/20">
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           Weather Lookup
         </h1>

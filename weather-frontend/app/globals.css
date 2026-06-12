@@ -24,3 +24,105 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ===== Weather background animations ===== */
+/* All animate only transform/opacity to stay GPU-friendly. */
+
+/* Raindrops fall straight down at a slight angle. */
+@keyframes rain-fall {
+  from {
+    transform: translateY(-20vh) translateX(0) rotate(12deg);
+  }
+  to {
+    transform: translateY(120vh) translateX(-8vw) rotate(12deg);
+  }
+}
+
+/* Snowflakes drift down with a gentle horizontal sway. */
+@keyframes snow-fall {
+  0% {
+    transform: translateY(-10vh) translateX(0);
+  }
+  50% {
+    transform: translateY(55vh) translateX(3vw);
+  }
+  100% {
+    transform: translateY(115vh) translateX(-2vw);
+  }
+}
+
+/* Clouds drift across the screen horizontally. */
+@keyframes cloud-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(160vw);
+  }
+}
+
+/* Haze bands drift slowly side to side. */
+@keyframes fog-drift {
+  0%,
+  100% {
+    transform: translateX(-6vw);
+  }
+  50% {
+    transform: translateX(6vw);
+  }
+}
+
+/* Quick lightning flash on a long cycle (mostly invisible, brief flashes). */
+@keyframes lightning-flash {
+  0%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  93% {
+    opacity: 0.8;
+  }
+  94% {
+    opacity: 0.1;
+  }
+  95% {
+    opacity: 0.6;
+  }
+  96% {
+    opacity: 0;
+  }
+}
+
+/* Sun orb gently pulses in size and brightness. */
+@keyframes sun-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+/* Slow rotation for the sun's rays. */
+@keyframes ray-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Idle: calm gradient slowly shifts position for subtle motion. */
+@keyframes idle-gradient {
+  0%,
+  100% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+}
